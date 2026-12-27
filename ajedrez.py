@@ -28,6 +28,12 @@ tablero = [list(fila) for fila in [
     "TCAQKACT"]]
 
 seleccion = None                        # casilla elegida: (fila, columna) o None
+turno = "blancas"                       # empiezan siempre las blancas
+# ----------------------------------------------------------------------------------- 
+def bando(pieza):
+    if pieza == ".":
+        return None                     # casilla vacía: no es de nadie
+    return "blancas" if pieza.isupper() else "negras"
 ventana = tk.Tk()
 ventana.title("JJA-JEDREZ")
 lienzo = tk.Canvas(ventana, width=8 * LADO + 2 * MARGEN, height=8 * LADO + 2 * MARGEN)
@@ -35,6 +41,7 @@ lienzo.pack()
 # ----------------------------------------------------------------------------------- 
 def dibujar():
     lienzo.delete("all")
+    ventana.title(f"Mi ajedrez - juegan {turno}")
     for i in range(8):                  # números y letras en los cuatro lados
         centro = MARGEN + i * LADO + LADO / 2
         for borde in (MARGEN / 2, 8 * LADO + MARGEN * 1.5):
@@ -61,18 +68,17 @@ def mover(origen, destino):
     tablero[f1][c1] = "."               # vacía el origen
 # ----------------------------------------------------------------------------------- 
 def clic(evento):
-    global seleccion
+    global seleccion, turno
     f = (evento.y - MARGEN) // LADO
     c = (evento.x - MARGEN) // LADO
     if not (0 <= f < 8 and 0 <= c < 8):
         return                          # clic en el margen: no hacemos nada
-    if seleccion is None:
-        if tablero[f][c] != ".":
-            seleccion = (f, c)          # primer clic: elegimos pieza
-    else:
-        if (f, c) != seleccion:
-            mover(seleccion, (f, c))    # segundo clic: movemos
+    if bando(tablero[f][c]) == turno:
+        seleccion = (f, c)              # pieza propia: la elegimos
+    elif seleccion is not None:
+        mover(seleccion, (f, c))        # vacía o rival: movemos
         seleccion = None
+        turno = "negras" if turno == "blancas" else "blancas"
     dibujar()
 
 lienzo.bind("<Button-1>", clic)         # clic izquierdo -> llama a clic()

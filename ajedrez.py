@@ -10,14 +10,18 @@ import tkinter as tk
 # -----------------------------------------------------------------------------------
 
 # .................................................................................
-LADO = 100                              # tamaño de cada casilla en píxeles
-MARGEN = 50                             # NUEVO: espacio para números y letras
+LADO = 100                                                                              # tamaño de cada casilla en píxeles
+MARGEN = 50                                                                             # NUEVO: espacio para números y letras
 CLARO, OSCURO = "#D9B48F", "#8B5A3C"
 SIMBOLOS = {"t": "♜", "c": "♞", "a": "♝", "q": "♛", "k": "♚", "p": "♟"}
 ELEGIDA = "#F6E27A"
-SALTOS = {                              # (cuánto cambia la fila, cuánto la columna)
+SALTOS = {                                                                              # (cuánto cambia la fila, cuánto la columna)
     "c": [(-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)],
     "k": [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]}
+DIRECCIONES = {
+    "t": [(-1, 0), (1, 0), (0, -1), (0, 1)],                                            # torre: en línea recta
+    "a": [(-1, -1), (-1, 1), (1, -1), (1, 1)]}                                          # alfil: en diagonal
+DIRECCIONES["q"] = DIRECCIONES["t"] + DIRECCIONES["a"]                                  # dama: las dos cosas
 # .................................................................................
 # MAYÚSCULAS = blancas, minúsculas = negras, "." = casilla vacía
 tablero = [list(fila) for fila in [
@@ -46,12 +50,20 @@ def dentro(f, c):
     return 0 <= f < 8 and 0 <= c < 8
 # ----------------------------------------------------------------------------------- 
 def movimientos(f, c):
-    
     pieza = tablero[f][c]
     tipo = pieza.lower()
     if tipo in SALTOS:
         candidatas = [(f + df, c + dc) for df, dc in SALTOS[tipo]]
-    else:                               # PROVISIONAL: piezas aún sin reglas
+    elif tipo in DIRECCIONES:
+        candidatas = []
+        for df, dc in DIRECCIONES[tipo]:
+            i, j = f + df, c + dc               # primer paso en esa dirección
+            while dentro(i, j):
+                candidatas.append((i, j))
+                if tablero[i][j] != ".":
+                    break                       # hay una pieza: no seguimos
+                i, j = i + df, j + dc           # un paso más
+    else:                               # PROVISIONAL: el peón aún no tiene reglas
         candidatas = [(i, j) for i in range(8) for j in range(8)]
     return [(i, j) for i, j in candidatas
             if dentro(i, j) and bando(tablero[i][j]) != bando(pieza)]

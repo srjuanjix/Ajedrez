@@ -9,13 +9,16 @@ import tkinter as tk
 # Definimos las piezas con caracteres Unicode (♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜, ♟, etc.) para no depender de librerías gráficas ni sprites.
 # -----------------------------------------------------------------------------------
 
-
+# .................................................................................
 LADO = 100                              # tamaño de cada casilla en píxeles
 MARGEN = 50                             # NUEVO: espacio para números y letras
 CLARO, OSCURO = "#D9B48F", "#8B5A3C"
 SIMBOLOS = {"t": "♜", "c": "♞", "a": "♝", "q": "♛", "k": "♚", "p": "♟"}
 ELEGIDA = "#F6E27A"
-
+SALTOS = {                              # (cuánto cambia la fila, cuánto la columna)
+    "c": [(-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)],
+    "k": [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]}
+# .................................................................................
 # MAYÚSCULAS = blancas, minúsculas = negras, "." = casilla vacía
 tablero = [list(fila) for fila in [
     "tcaqkact",
@@ -26,7 +29,7 @@ tablero = [list(fila) for fila in [
     "........",
     "PPPPPPPP",
     "TCAQKACT"]]
-
+# .................................................................................
 seleccion = None                        # casilla elegida: (fila, columna) o None
 turno = "blancas"                       # empiezan siempre las blancas
 # ----------------------------------------------------------------------------------- 
@@ -39,9 +42,24 @@ ventana.title("JJA-JEDREZ")
 lienzo = tk.Canvas(ventana, width=8 * LADO + 2 * MARGEN, height=8 * LADO + 2 * MARGEN)
 lienzo.pack()
 # ----------------------------------------------------------------------------------- 
+def dentro(f, c):
+    return 0 <= f < 8 and 0 <= c < 8
+# ----------------------------------------------------------------------------------- 
+def movimientos(f, c):
+    
+    pieza = tablero[f][c]
+    tipo = pieza.lower()
+    if tipo in SALTOS:
+        candidatas = [(f + df, c + dc) for df, dc in SALTOS[tipo]]
+    else:                               # PROVISIONAL: piezas aún sin reglas
+        candidatas = [(i, j) for i in range(8) for j in range(8)]
+    return [(i, j) for i, j in candidatas
+            if dentro(i, j) and bando(tablero[i][j]) != bando(pieza)]
+# ----------------------------------------------------------------------------------- 
 def dibujar():
     lienzo.delete("all")
     ventana.title(f"Mi ajedrez - juegan {turno}")
+    posibles = movimientos(*seleccion) if seleccion else []
     for i in range(8):                  # números y letras en los cuatro lados
         centro = MARGEN + i * LADO + LADO / 2
         for borde in (MARGEN / 2, 8 * LADO + MARGEN * 1.5):
@@ -60,6 +78,8 @@ def dibujar():
                 lienzo.create_text(x + LADO / 2, y + LADO / 2, fill=color,
                                    text=SIMBOLOS[pieza.lower()],
                                    font=("Segoe UI Symbol", 40))
+            if (f, c) in posibles:
+                lienzo.create_oval(x + 32, y + 32, x + 48, y + 48, fill="#4C8C4A", width=0)
 # ----------------------------------------------------------------------------------- 
 def mover(origen, destino):
     f1, c1 = origen
@@ -71,18 +91,23 @@ def clic(evento):
     global seleccion, turno
     f = (evento.y - MARGEN) // LADO
     c = (evento.x - MARGEN) // LADO
-    if not (0 <= f < 8 and 0 <= c < 8):
+    if not dentro(f, c):
         return                          # clic en el margen: no hacemos nada
     if bando(tablero[f][c]) == turno:
         seleccion = (f, c)              # pieza propia: la elegimos
     elif seleccion is not None:
-        mover(seleccion, (f, c))        # vacía o rival: movemos
+        if (f, c) in movimientos(*seleccion):
+            mover(seleccion, (f, c))    # destino permitido: movemos
+            turno = "negras" if turno == "blancas" else "blancas"
         seleccion = None
-        turno = "negras" if turno == "blancas" else "blancas"
     dibujar()
+
+# ----------------------------------------------------------------------------------- 
+# --------------------------------- BUCLE DEL JUEGO ---------------------------------
 
 lienzo.bind("<Button-1>", clic)         # clic izquierdo -> llama a clic()
 dibujar()
 ventana.mainloop()                      # mantiene la ventana abierta
+
 # ----------------------------------------------------------------------------------- 
 # ----------------------------------------------------------------------------------- 

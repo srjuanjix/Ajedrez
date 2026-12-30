@@ -41,10 +41,35 @@ def bando(pieza):
     if pieza == ".":
         return None                     # casilla vacía: no es de nadie
     return "blancas" if pieza.isupper() else "negras"
+# ----------------------------------------------------------------------------------- 
+def en_jaque(color):
+    rey = "K" if color == "blancas" else "k"
+    for f in range(8):
+        for c in range(8):
+            if bando(tablero[f][c]) not in (None, color):       # pieza rival
+                for i, j in movimientos(f, c):
+                    if tablero[i][j] == rey:
+                        return True             # puede capturar al rey
+    return False
+# ----------------------------------------------------------------------------------- 
+def legales(f, c):
+    color = bando(tablero[f][c])
+    buenas = []
+    for i, j in movimientos(f, c):
+        capturada = tablero[i][j]               # la guardamos para devolverla
+        mover((f, c), (i, j))                   # probamos la jugada
+        if not en_jaque(color):
+            buenas.append((i, j))
+        mover((i, j), (f, c))                   # la deshacemos
+        tablero[i][j] = capturada
+    return buenas
+# ----------------------------------------------------------------------------------- 
+
 ventana = tk.Tk()
 ventana.title("JJA-JEDREZ")
 lienzo = tk.Canvas(ventana, width=8 * LADO + 2 * MARGEN, height=8 * LADO + 2 * MARGEN)
 lienzo.pack()
+
 # ----------------------------------------------------------------------------------- 
 def dentro(f, c):
     return 0 <= f < 8 and 0 <= c < 8
@@ -63,15 +88,25 @@ def movimientos(f, c):
                 if tablero[i][j] != ".":
                     break                       # hay una pieza: no seguimos
                 i, j = i + df, j + dc           # un paso más
-    else:                               # PROVISIONAL: el peón aún no tiene reglas
-        candidatas = [(i, j) for i in range(8) for j in range(8)]
+    else:                                       # peón
+        candidatas = []
+        df = -1 if pieza.isupper() else 1       # blancas suben, negras bajan
+        inicio = 6 if pieza.isupper() else 1    # fila de salida de cada bando
+        if dentro(f + df, c) and tablero[f + df][c] == ".":
+            candidatas.append((f + df, c))      # avanza una casilla
+            if f == inicio and tablero[f + 2 * df][c] == ".":
+                candidatas.append((f + 2 * df, c))      # o dos, si no se ha movido
+        for dc in (-1, 1):                      # captura en diagonal
+            if dentro(f + df, c + dc) and tablero[f + df][c + dc] != ".":
+                candidatas.append((f + df, c + dc))
     return [(i, j) for i, j in candidatas
             if dentro(i, j) and bando(tablero[i][j]) != bando(pieza)]
 # ----------------------------------------------------------------------------------- 
 def dibujar():
     lienzo.delete("all")
-    ventana.title(f"Mi ajedrez - juegan {turno}")
-    posibles = movimientos(*seleccion) if seleccion else []
+    aviso = " - ¡JAQUE!" if en_jaque(turno) else ""
+    ventana.title(f"Mi ajedrez - juegan {turno}{aviso}")
+    posibles = legales(*seleccion) if seleccion else []
     for i in range(8):                  # números y letras en los cuatro lados
         centro = MARGEN + i * LADO + LADO / 2
         for borde in (MARGEN / 2, 8 * LADO + MARGEN * 1.5):
@@ -79,7 +114,7 @@ def dibujar():
             lienzo.create_text(centro, borde, text="abcdefgh"[i], font=("Arial", 14))
     for f in range(8):
         for c in range(8):
-            x, y = MARGEN + c * LADO, MARGEN + f * LADO     # el margen, en x e y
+            x, y = MARGEN + c * LADO, MARGEN + f * LADO
             fondo = OSCURO if (f + c) % 2 else CLARO
             if (f, c) == seleccion:
                 fondo = ELEGIDA
@@ -108,7 +143,7 @@ def clic(evento):
     if bando(tablero[f][c]) == turno:
         seleccion = (f, c)              # pieza propia: la elegimos
     elif seleccion is not None:
-        if (f, c) in movimientos(*seleccion):
+        if (f, c) in legales(*seleccion):
             mover(seleccion, (f, c))    # destino permitido: movemos
             turno = "negras" if turno == "blancas" else "blancas"
         seleccion = None

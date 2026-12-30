@@ -36,6 +36,8 @@ tablero = [list(fila) for fila in [
 # .................................................................................
 seleccion = None                        # casilla elegida: (fila, columna) o None
 turno = "blancas"                       # empiezan siempre las blancas
+tocadas = set()                         # casillas de donde salió o adonde llegó una pieza
+al_paso = None                          # casilla que acaba de saltarse un peón
 # ----------------------------------------------------------------------------------- 
 def bando(pieza):
     if pieza == ".":
@@ -52,17 +54,26 @@ def en_jaque(color):
                         return True             # puede capturar al rey
     return False
 # ----------------------------------------------------------------------------------- 
+def segura(origen, destino):
+    color = bando(tablero[origen[0]][origen[1]])
+    copia = [fila[:] for fila in tablero]       # foto del tablero
+    mover(origen, destino)                      # probamos la jugada
+    resultado = not en_jaque(color)
+    tablero[:] = copia                          # volvemos a la foto
+    return resultado
+# ----------------------------------------------------------------------------------- 
+def enroques(f, c):
+    if tablero[f][c].lower() != "k" or (f, c) in tocadas or en_jaque(turno):
+        return []
+    destinos = []
+    for torre, entre, paso, final in ((7, (5, 6), 5, 6), (0, (1, 2, 3), 3, 2)):
+        libres = all(tablero[f][k] == "." for k in entre)
+        if (f, torre) not in tocadas and libres and segura((f, c), (f, paso)):
+            destinos.append((f, final))
+    return destinos
+# ----------------------------------------------------------------------------------- 
 def legales(f, c):
-    color = bando(tablero[f][c])
-    buenas = []
-    for i, j in movimientos(f, c):
-        capturada = tablero[i][j]               # la guardamos para devolverla
-        mover((f, c), (i, j))                   # probamos la jugada
-        if not en_jaque(color):
-            buenas.append((i, j))
-        mover((i, j), (f, c))                   # la deshacemos
-        tablero[i][j] = capturada
-    return buenas
+    return [d for d in movimientos(f, c) + enroques(f, c) if segura((f, c), d)]
 # ----------------------------------------------------------------------------------- 
 def sin_jugadas(color):
     for f in range(8):
@@ -112,8 +123,9 @@ def movimientos(f, c):
             if f == inicio and tablero[f + 2 * df][c] == ".":
                 candidatas.append((f + 2 * df, c))      # o dos, si no se ha movido
         for dc in (-1, 1):                      # captura en diagonal
-            if dentro(f + df, c + dc) and tablero[f + df][c + dc] != ".":
-                candidatas.append((f + df, c + dc))
+            i, j = f + df, c + dc
+            if dentro(i, j) and (tablero[i][j] != "." or (i, j) == al_paso):
+                candidatas.append((i, j))       
     return [(i, j) for i, j in candidatas
             if dentro(i, j) and bando(tablero[i][j]) != bando(pieza)]
 # ----------------------------------------------------------------------------------- 
@@ -145,11 +157,31 @@ def dibujar():
 def mover(origen, destino):
     f1, c1 = origen
     f2, c2 = destino
-    tablero[f2][c2] = tablero[f1][c1]   # copia la pieza en el destino
-    tablero[f1][c1] = "."               # vacía el origen
+    pieza = tablero[f1][c1]
+    if pieza.lower() == "p":
+        if destino == al_paso:
+            tablero[f1][c2] = "."               # al paso: quita el peón rival
+        if f2 in (0, 7):
+            pieza = "Q" if pieza.isupper() else "q"     # promoción a dama
+    if pieza.lower() == "k" and abs(c2 - c1) == 2:      # enroque: mueve la torre
+        torre = 7 if c2 == 6 else 0
+        tablero[f1][(c1 + c2) // 2] = tablero[f1][torre]
+        tablero[f1][torre] = "."
+    tablero[f2][c2] = pieza
+    tablero[f1][c1] = "."
+# ----------------------------------------------------------------------------------- 
+def jugar(origen, destino):
+    global turno, al_paso
+    f1, c1 = origen
+    f2, c2 = destino
+    es_peon = tablero[f1][c1].lower() == "p"
+    mover(origen, destino)
+    tocadas.update([origen, destino])
+    al_paso = ((f1 + f2) // 2, c1) if es_peon and abs(f2 - f1) == 2 else None
+    turno = "negras" if turno == "blancas" else "blancas"
 # ----------------------------------------------------------------------------------- 
 def clic(evento):
-    global seleccion, turno
+    global seleccion
     f = (evento.y - MARGEN) // LADO
     c = (evento.x - MARGEN) // LADO
     if not dentro(f, c):
@@ -158,11 +190,9 @@ def clic(evento):
         seleccion = (f, c)              # pieza propia: la elegimos
     elif seleccion is not None:
         if (f, c) in legales(*seleccion):
-            mover(seleccion, (f, c))    # destino permitido: movemos
-            turno = "negras" if turno == "blancas" else "blancas"
+            jugar(seleccion, (f, c))    # destino permitido: jugamos
         seleccion = None
     dibujar()
-
 # ----------------------------------------------------------------------------------- 
 # --------------------------------- BUCLE DEL JUEGO ---------------------------------
 

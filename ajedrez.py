@@ -64,7 +64,22 @@ def legales(f, c):
         tablero[i][j] = capturada
     return buenas
 # ----------------------------------------------------------------------------------- 
-
+def sin_jugadas(color):
+    for f in range(8):
+        for c in range(8):
+            if bando(tablero[f][c]) == color and legales(f, c):
+                return False                    # hay al menos una jugada
+    return True
+# ----------------------------------------------------------------------------------- 
+def estado():
+    jaque = en_jaque(turno)
+    if sin_jugadas(turno):
+        if jaque:
+            ganador = "negras" if turno == "blancas" else "blancas"
+            return f"JAQUE MATE: ganan {ganador}"
+        return "TABLAS por ahogado"
+    return f"juegan {turno}" + (" - ¡JAQUE!" if jaque else "")
+# ----------------------------------------------------------------------------------- 
 ventana = tk.Tk()
 ventana.title("JJA-JEDREZ")
 lienzo = tk.Canvas(ventana, width=8 * LADO + 2 * MARGEN, height=8 * LADO + 2 * MARGEN)
@@ -104,8 +119,7 @@ def movimientos(f, c):
 # ----------------------------------------------------------------------------------- 
 def dibujar():
     lienzo.delete("all")
-    aviso = " - ¡JAQUE!" if en_jaque(turno) else ""
-    ventana.title(f"Mi ajedrez - juegan {turno}{aviso}")
+    ventana.title(f"Mi ajedrez - {estado()}")
     posibles = legales(*seleccion) if seleccion else []
     for i in range(8):                  # números y letras en los cuatro lados
         centro = MARGEN + i * LADO + LADO / 2

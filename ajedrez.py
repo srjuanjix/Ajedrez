@@ -3,7 +3,11 @@
 # JUEGO BÁSICO DE AJEDREZ. JJAB 2026-2027 - Básico básico, casi en modo téxto (con la ayuda de tkinter).
 # Coordenadas algebraicas (e2, e4) convertidas a índices (fila, columna).
 
+import sys
 import tkinter as tk
+import motor_simple as motor            # para cambiar de rival, cambia solo este nombre
+
+HUMANO = "blancas"                      # tu bando; el otro lo lleva el motor
 
 # -----------------------------------------------------------------------------------
 # Definimos las piezas con caracteres Unicode (♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜, ♟, etc.) para no depender de librerías gráficas ni sprites.
@@ -75,16 +79,13 @@ def enroques(f, c):
 def legales(f, c):
     return [d for d in movimientos(f, c) + enroques(f, c) if segura((f, c), d)]
 # ----------------------------------------------------------------------------------- 
-def sin_jugadas(color):
-    for f in range(8):
-        for c in range(8):
-            if bando(tablero[f][c]) == color and legales(f, c):
-                return False                    # hay al menos una jugada
-    return True
+def jugadas_legales():
+    return [((f, c), destino) for f in range(8) for c in range(8)
+            if bando(tablero[f][c]) == turno for destino in legales(f, c)]
 # ----------------------------------------------------------------------------------- 
 def estado():
     jaque = en_jaque(turno)
-    if sin_jugadas(turno):
+    if not jugadas_legales():
         if jaque:
             ganador = "negras" if turno == "blancas" else "blancas"
             return f"JAQUE MATE: ganan {ganador}"
@@ -179,13 +180,28 @@ def jugar(origen, destino):
     tocadas.update([origen, destino])
     al_paso = ((f1 + f2) // 2, c1) if es_peon and abs(f2 - f1) == 2 else None
     turno = "negras" if turno == "blancas" else "blancas"
+    # ----------------------------------------------------------------------------------- 
+def guardar():
+    return [fila[:] for fila in tablero], turno, al_paso, set(tocadas)
+# ----------------------------------------------------------------------------------- 
+def restaurar(foto):
+    global turno, al_paso, tocadas
+    filas, turno, al_paso, casillas = foto
+    tablero[:] = [fila[:] for fila in filas]
+    tocadas = set(casillas)
+# ----------------------------------------------------------------------------------- 
+def responder():
+    if turno != HUMANO and jugadas_legales():
+        origen, destino = motor.elegir(sys.modules[__name__])   # le pasamos el juego
+        jugar(origen, destino)
+        dibujar()
 # ----------------------------------------------------------------------------------- 
 def clic(evento):
     global seleccion
     f = (evento.y - MARGEN) // LADO
     c = (evento.x - MARGEN) // LADO
-    if not dentro(f, c):
-        return                          # clic en el margen: no hacemos nada
+    if not dentro(f, c) or turno != HUMANO:
+        return                          # fuera del tablero o no te toca
     if bando(tablero[f][c]) == turno:
         seleccion = (f, c)              # pieza propia: la elegimos
     elif seleccion is not None:
@@ -193,11 +209,13 @@ def clic(evento):
             jugar(seleccion, (f, c))    # destino permitido: jugamos
         seleccion = None
     dibujar()
+    ventana.after(300, responder)       # el rival contesta en 0,3 segundos
 # ----------------------------------------------------------------------------------- 
 # --------------------------------- BUCLE DEL JUEGO ---------------------------------
 
 lienzo.bind("<Button-1>", clic)         # clic izquierdo -> llama a clic()
 dibujar()
+ventana.after(300, responder)           # por si empieza el motor
 ventana.mainloop()                      # mantiene la ventana abierta
 
 # ----------------------------------------------------------------------------------- 
